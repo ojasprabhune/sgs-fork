@@ -151,7 +151,7 @@ def get_deepseek_prover_v2_prover_config() -> ProverConfig:
         prompt_getter=get_deepseek_prover_v2_prompt,
         output_extractor=extract_proof_deepseek_v2_strict,
         max_tokens=8192,
-        model_name="deepseek-ai/DeepSeek-Prover-V2-7B",
+        model_name="Qwen/Qwen2.5-Math-1.5B-Instruct",
         dtype="bfloat16",
         chat=True,
         model_type=ModelType.LOCAL,
@@ -169,7 +169,7 @@ def get_deepseek_prover_v2_conjecturer_config(
     mode: ConjecturerSetup,
 ) -> ConjecturerConfig:
     conjecturer_config = ConjecturerConfig(
-        model_name="deepseek-ai/DeepSeek-Prover-V2-7B",
+        model_name="Qwen/Qwen2.5-Math-1.5B-Instruct",
         model_type=ModelType.LOCAL,
         prompt_getter=get_deepseek_prover_v2_conjecturer_prompt,
         output_extractor=extract_conjecture_deepseek_v2,

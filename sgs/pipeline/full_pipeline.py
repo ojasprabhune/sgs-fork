@@ -4,35 +4,35 @@ Here we define full pipelines that can be run.
 This is object oriented.
 """
 
-from abc import ABC, abstractmethod
-import logging
-from pathlib import Path
-import os
-import time
-from typing import List, Dict, Any
 import json
+import logging
 import multiprocessing as mp
+import os
 import sys
+import time
+from abc import ABC, abstractmethod
+from pathlib import Path
+from typing import Any, Dict, List
+
+import submitit
+from matplotlib.figure import Figure
+from termcolor import colored
 
 import wandb
-from termcolor import colored
-from matplotlib.figure import Figure
-import submitit
-
 from sgs.data.dataset_types import IterationMetadata
 from sgs.models import Guide
+from sgs.models.guide.llm_judge_guide import (  # noqa: F401
+    DeepseekProverV2LemmaGuideLocal,
+)
 from sgs.pipeline.config import PipelineConfig
 from sgs.pipeline.step1_data_gen import data_gen
 from sgs.pipeline.step2_train import train_prover_and_conjecturer
 from sgs.training.evaluate import evaluate_prover
 from sgs.utils import (
+    cleanup_submitit_job,
+    example_get_master_running_config,
     export,
     get_submitit_executor,
-    example_get_master_running_config,
-    cleanup_submitit_job,
-)
-from sgs.models.guide.llm_judge_guide import (  # noqa: F401
-    DeepseekProverV2LemmaGuideLocal,
 )
 
 logger = logging.getLogger(__name__)
@@ -95,9 +95,10 @@ class PipelineRunner(ABC):
                             self.config.num_generations_at_start
                         )
                     else:
-                        raise ValueError(
-                            "Could not retrieve last generations from wandb"
+                        print(
+                            "No history found in wandb. Defaulting total num generations to 0."
                         )
+                        self.total_num_generations = 0
 
             else:
                 self.wandb_run = wandb.init(
@@ -197,7 +198,9 @@ class PipelineRunner(ABC):
             and self.config.eval_datasets
         ):
             if self.config.eval_in_seperate_job:
-                eval_executor = get_submitit_executor(example_get_master_running_config())
+                eval_executor = get_submitit_executor(
+                    example_get_master_running_config()
+                )
                 eval_job = eval_executor.submit(
                     evaluate_prover,
                     prover_config=self.config.prover_model_config,
@@ -342,6 +345,7 @@ class PipelineRunnerStandard(PipelineRunner):
 
         hf_models_list = [
             "deepseek-ai/DeepSeek-Prover-V2-7B",
+            "Qwen/Qwen2.5-Math-1.5B-Instruct",
             "LukeBailey181Pub/dspv2_guide",
         ]
 
@@ -433,9 +437,9 @@ class PipelineRunnerStandard(PipelineRunner):
             )
 
             self.total_num_generations = iteration_metadata.total_num_generations  # type: ignore
-            assert (
-                self.total_num_generations is not None
-            ), "Total num generations should be set"
+            assert self.total_num_generations is not None, (
+                "Total num generations should be set"
+            )
 
         else:
             # Log that we already have the datasets
@@ -517,9 +521,9 @@ class PipelineRunnerStandard(PipelineRunner):
         else:
             # You can't freeze the models if they are sharing params!
             freeze_prover = False
-            assert (
-                not freeze_conjecturer
-            ), "You can't freeze the models if they are sharing params!"
+            assert not freeze_conjecturer, (
+                "You can't freeze the models if they are sharing params!"
+            )
 
         if self.config.retrain_prover_from_scratch:
             # We need to set the prover config model name to the original
@@ -642,10 +646,12 @@ class PipelineRunnerStandard(PipelineRunner):
             if self.config.eval_in_seperate_job:
                 self.check_parallel_jobs(block=True)
 
-                assert (
-                    len(self.eval_job_queue) == 0
-                ), "We should have no eval jobs running"
-                eval_executor = get_submitit_executor(example_get_master_running_config())
+                assert len(self.eval_job_queue) == 0, (
+                    "We should have no eval jobs running"
+                )
+                eval_executor = get_submitit_executor(
+                    example_get_master_running_config()
+                )
                 eval_job = eval_executor.submit(
                     evaluate_prover,
                     prover_config=self.config.prover_model_config,

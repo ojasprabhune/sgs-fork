@@ -1,3 +1,5 @@
+.git/
+
 # Tests
 **/tests/test_logs/**
 **/tests/test_data/**

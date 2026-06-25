@@ -76,16 +76,24 @@ def process_chunk_on_gpu(chunk_data):
         os.environ["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
 
         # Set the GPU for this process
-        torch.cuda.set_device(
-            0
-        )  # Use GPU 0 since CUDA_VISIBLE_DEVICES makes it the only visible GPU
+        if torch.cuda.is_available():
+            torch.cuda.set_device(
+                0
+            )  # Use GPU 0 since CUDA_VISIBLE_DEVICES makes it the only visible GPU
 
         # Load model on this specific GPU
+        max_model_len = model_config.max_tokens
+        if not torch.cuda.is_available():
+            max_model_len = min(max_model_len, 4096)
+            if "VLLM_CPU_KVCACHE_SPACE" not in os.environ:
+                os.environ["VLLM_CPU_KVCACHE_SPACE"] = "1"
+
         vllm_model = LLM(
             model=model_config.model_name,
             dtype=model_config.dtype,
             gpu_memory_utilization=0.9,  # Use most of the GPU memory
             seed=seed,
+            max_model_len=max_model_len,
         )
 
         sampling_params = SamplingParams(
@@ -150,7 +158,8 @@ def process_chunk_on_gpu(chunk_data):
         except Exception:
             pass
 
-        torch.cuda.empty_cache()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
 
 def query_model_batch_local(
@@ -158,7 +167,10 @@ def query_model_batch_local(
     model_config: ModelConfig,
 ) -> List[QueryResult]:
     num_gpus = torch.cuda.device_count()  # Should be 8
-    if num_gpus < 8:
+    if num_gpus == 0:
+        print("Warning: No GPUs available, using CPU (1 worker)")
+        num_gpus = 1
+    elif num_gpus < 8:
         print(f"Warning: Only {num_gpus} GPUs available, using {num_gpus} instead of 8")
         num_gpus = num_gpus
 

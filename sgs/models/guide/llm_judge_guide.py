@@ -192,9 +192,9 @@ def sub_scores_to_review(
 class DeepseekProverV2LemmaGuideLocal(LLMJudgeGuide):
     def get_llm_judge_config(self) -> ModelConfig:
         num_gpus = torch.cuda.device_count()
-        assert (
-            num_gpus > 0
-        ), "This guide is hard coded to do inference on the local machine, and we detect there are no GPUs available"
+        if num_gpus == 0:
+            print("Warning: Detect there are no GPUs available. Running guide on CPU.")
+            num_gpus = 1
 
         if self.guide_config.guide_model_path is not None:
             model_name = self.guide_config.guide_model_path

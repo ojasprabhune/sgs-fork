@@ -42,7 +42,7 @@ def run_experiment(
         ConjecturerSetup.TARGET_STATEMENT_ONLY_UNSOLVED
     )
 
-    guide_model_path = "LukeBailey181Pub/dspv2_guide"
+    guide_model_path = "Qwen/Qwen2.5-Math-1.5B-Instruct"
     guide_config = GuideConfig(
         prover_config=get_deepseek_prover_v2_prover_config(),
         batch_size=1,
