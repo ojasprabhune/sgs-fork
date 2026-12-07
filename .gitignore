@@ -9,7 +9,7 @@
 /repl/
 
 # Logs
-**/*log*
+**/*.log
 
 # Mac
 **/.DS_Store
